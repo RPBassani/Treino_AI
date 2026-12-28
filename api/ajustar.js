@@ -5,6 +5,10 @@ export default async function handler(req, res) {
   const { resumoSemana, focoProximo } = req.body;
   const apiKey = process.env.GEMINI_API_KEY;
 
+  if (!apiKey) {
+    return res.status(500).json({ erro: 'GEMINI_API_KEY não configurada na Vercel.' });
+  }
+
   const systemPrompt = `
 Você é um treinador pragmático de endurance e força.
 Regras obrigatórias:
@@ -29,27 +33,46 @@ Regras obrigatórias:
 }
 `;
 
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemPrompt }] },
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: `Resumo da semana: ${resumoSemana}\nObjetivo/Observação: ${focoProximo || 'Manter evolução'}` }]
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemPrompt }] },
+          contents: [
+            {
+              role: 'user',
+              parts: [{ text: `Resumo da semana: ${resumoSemana}\nObjetivo/Observação: ${focoProximo || 'Manter evolução'}` }]
+            }
+          ],
+          generationConfig: {
+            responseMimeType: 'application/json'
           }
-        ],
-        generationConfig: {
-          responseMimeType: 'application/json'
-        }
-      })
-    }
-  );
+        })
+      }
+    );
 
-  const data = await response.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-  res.status(200).json(JSON.parse(text));
+    const data = await response.json();
+
+    if (!response.ok) {
+      return res.status(response.status).json({
+        erro: data?.error?.message || 'Erro retornado pela API do Gemini',
+        detalhes: data
+      });
+    }
+
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!text) {
+      return res.status(500).json({
+        erro: 'A API não retornou texto.',
+        detalhes: data
+      });
+    }
+
+    return res.status(200).json(JSON.parse(text));
+  } catch (err) {
+    return res.status(500).json({ erro: err.message });
+  }
 }
