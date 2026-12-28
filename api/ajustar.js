@@ -33,45 +33,53 @@ Regras obrigatórias:
 }
 `;
 
+  const modelos = ['gemini-3.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
+
   try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          system_instruction: { parts: [{ text: systemPrompt }] },
-          contents: [
-            {
-              role: 'user',
-              parts: [{ text: `Resumo da semana: ${resumoSemana}\nObjetivo/Observação: ${focoProximo || 'Manter evolução'}` }]
+    let ultimoErro = null;
+
+    for (const modelo of modelos) {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: systemPrompt }] },
+            contents: [
+              {
+                role: 'user',
+                parts: [{ text: `Resumo da semana: ${resumoSemana}\nObjetivo/Observação: ${focoProximo || 'Manter evolução'}` }]
+              }
+            ],
+            generationConfig: {
+              responseMimeType: 'application/json'
             }
-          ],
-          generationConfig: {
-            responseMimeType: 'application/json'
-          }
-        })
+          })
+        }
+      );
+
+      const data = await response.json();
+
+      if (response.ok) {
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) return res.status(200).json(JSON.parse(text));
       }
-    );
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      return res.status(response.status).json({
-        erro: data?.error?.message || 'Erro retornado pela API do Gemini',
+      ultimoErro = {
+        modelo,
+        status: response.status,
+        erro: data?.error?.message || 'Erro na API',
         detalhes: data
-      });
+      };
+
+      // Só tenta o próximo modelo se for sobrecarga (503), limite (429) ou indisponível (404)
+      if (![503, 429, 404].includes(response.status)) {
+        break;
+      }
     }
 
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) {
-      return res.status(500).json({
-        erro: 'A API não retornou texto.',
-        detalhes: data
-      });
-    }
-
-    return res.status(200).json(JSON.parse(text));
+    return res.status(ultimoErro?.status || 500).json(ultimoErro);
   } catch (err) {
     return res.status(500).json({ erro: err.message });
   }
