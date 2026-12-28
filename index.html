@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ajustador de Treinos AI</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>Ajustador de Treinos</h1>
+      <p>Cole como foi sua semana e receba o ajuste estruturado.</p>
+    </header>
+
+    <section class="card">
+      <label for="resumo">Como foi sua semana?</label>
+      <textarea id="resumo" rows="4" placeholder="Ex: Corri 7 km em 5:15, fiz Push e Pull na Ufit, nadei 1.200m. Dormi mal sexta e pulei Legs."></textarea>
+
+      <label for="foco">Foco ou restrição para a próxima semana (opcional)</label>
+      <input id="foco" type="text" placeholder="Ex: Quero priorizar o longo de domingo" />
+
+      <button id="btnGerar">Gerar Ajuste da Semana</button>
+    </section>
+
+    <section id="resultado" class="hidden">
+      <div id="alerta" class="alerta"></div>
+      <div id="listaDias" class="grid"></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
